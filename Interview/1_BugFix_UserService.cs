@@ -17,8 +17,16 @@ public class UserService
 
     public string GetUserDisplayName(int userId)
     {
-         var user = _userRepository.GetById(userId);
-         return $"{user.Profile.FirstName} {user.Profile.LastName}";  
+        var user = _userRepository.GetById(userId);
+        
+        // Handle null user
+        if (user == null)
+        {
+            _logger.LogWarning("User with ID {UserId} not found", userId);
+            return "Unknown User";
+        }
+
+        return $"{firstName} {lastName}".Trim();
     }
 
 }

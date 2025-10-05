@@ -1,5 +1,4 @@
 // PR: Fix null pointer exception when user profile is empty
-// Before: UserService.cs would crash when user.Profile was null
 
 namespace InterviewPR.Services;
 
@@ -14,43 +13,12 @@ public class UserService
         _userRepository = userRepository;
     }
 
-    // BEFORE (buggy code):
-    // public string GetUserDisplayName(int userId)
-    // {
-    //     var user = _userRepository.GetById(userId);
-    //     return $"{user.Profile.FirstName} {user.Profile.LastName}";  // NullReferenceException if Profile is null
-    // }
-
-    // AFTER (fixed code):
     public string GetUserDisplayName(int userId)
     {
-        var user = _userRepository.GetById(userId);
-        
-        // Handle null user
-        if (user == null)
-        {
-            _logger.LogWarning("User with ID {UserId} not found", userId);
-            return "Unknown User";
-        }
-
-        // Handle null profile
-        if (user.Profile == null)
-        {
-            _logger.LogWarning("User {UserId} has no profile", userId);
-            return user.Username ?? "Unknown User";
-        }
-
-        // Handle null name fields
-        var firstName = user.Profile.FirstName ?? "";
-        var lastName = user.Profile.LastName ?? "";
-        
-        if (string.IsNullOrWhiteSpace(firstName) && string.IsNullOrWhiteSpace(lastName))
-        {
-            return user.Username ?? "Unknown User";
-        }
-
-        return $"{firstName} {lastName}".Trim();
+         var user = _userRepository.GetById(userId);
+         return $"{user.Profile.FirstName} {user.Profile.LastName}";  
     }
+
 }
 
 // Supporting models

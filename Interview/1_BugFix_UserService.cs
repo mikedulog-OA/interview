@@ -1,8 +1,6 @@
 // PR: Fix null pointer exception when user profile is empty
 // Before: UserService.cs would crash when user.Profile was null
 
-using Microsoft.Extensions.Logging;
-
 namespace InterviewPR.Services;
 
 public class UserService

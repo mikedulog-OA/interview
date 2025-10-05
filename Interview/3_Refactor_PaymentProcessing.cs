@@ -1,8 +1,6 @@
 // PR: Extract duplicate payment processing logic into shared service
 // Refactoring: Consolidate scattered payment logic into a centralized service
 
-using Microsoft.Extensions.Logging;
-
 namespace InterviewPR.Refactoring;
 
 // BEFORE: Duplicate payment logic scattered across multiple classes

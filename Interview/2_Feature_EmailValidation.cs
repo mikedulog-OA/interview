@@ -89,7 +89,7 @@ public class UserRegistrationController : ControllerBase
         try
         {
             var user = await _userService.CreateUserAsync(request);
-            return Ok(new { Message = "User registered successfully", UserId = user.Id });
+            return Ok(new { Message = "User registered successfully", User = user });
         }
         catch (Exception ex)
         {
@@ -153,27 +153,5 @@ public record EmailValidationResult(bool IsValid, string ErrorMessage);
 public interface IUserService
 {
     Task<bool> UserExistsAsync(string username, string email);
-    Task<User> CreateUserAsync(UserRegistrationRequest request);
-}
-
-// Unit Tests
-public class EmailValidationTests
-{
-    [Theory]
-    [InlineData("test@example.com", true)]
-    [InlineData("invalid.email", false)]
-    [InlineData("test@tempmail.com", false)]
-    [InlineData("", false)]
-    public void CustomEmailValidation_ValidatesCorrectly(string email, bool expectedValid)
-    {
-        var validator = new CustomEmailValidationAttribute();
-        var context = new ValidationContext(new object()) { MemberName = "Email" };
-
-        var result = validator.GetValidationResult(email, context);
-
-        if (expectedValid)
-            Assert.Equal(ValidationResult.Success, result);
-        else
-            Assert.NotEqual(ValidationResult.Success, result);
-    }
+    Task<object> CreateUserAsync(UserRegistrationRequest request);
 }

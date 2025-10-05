@@ -3,7 +3,6 @@
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Logging;
 
 namespace InterviewPR.Performance;
 
@@ -81,7 +80,7 @@ public class ProductSearchService_After
             return cachedResult!;
         }
 
-        using var activity = System.Diagnostics.Activity.StartActivity("ProductSearch");
+        using var activity = new System.Diagnostics.Activity("ProductSearch").Start();
         activity?.SetTag("searchTerm", searchTerm);
         activity?.SetTag("page", page);
 
@@ -97,7 +96,7 @@ public class ProductSearchService_After
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             // This would use full-text index in production
-            query = query.Where(p => EF.Functions.Contains(p.SearchVector, searchTerm) || 
+            query = query.Where(p => EF.Functions.Like(p.SearchVector, $"%{searchTerm}%") ||
                                    p.Name.Contains(searchTerm));
         }
 
@@ -305,8 +304,8 @@ public class QueryPerformanceMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
-        var stopwatch = System.Diagnostics.Stopwatch.StartActivity("HttpRequest");
-        stopwatch?.SetTag("path", context.Request.Path);
+        var activity = new System.Diagnostics.Activity("HttpRequest").Start();
+        activity?.SetTag("path", context.Request.Path.Value);
 
         try
         {
@@ -314,11 +313,11 @@ public class QueryPerformanceMiddleware
         }
         finally
         {
-            stopwatch?.Stop();
-            if (stopwatch?.Duration.TotalMilliseconds > 1000) // Log slow requests
+            activity?.Stop();
+            if (activity?.Duration.TotalMilliseconds > 1000) // Log slow requests
             {
-                _logger.LogWarning("Slow request detected: {Path} took {Duration}ms", 
-                    context.Request.Path, stopwatch.Duration.TotalMilliseconds);
+                _logger.LogWarning("Slow request detected: {Path} took {Duration}ms",
+                    context.Request.Path, activity.Duration.TotalMilliseconds);
             }
         }
     }

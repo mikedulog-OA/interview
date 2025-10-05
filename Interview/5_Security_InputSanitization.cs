@@ -5,10 +5,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
-using Microsoft.Extensions.Logging;
-using InterviewPR.Performance;
+using System.Web;
 
-namespace InterviewPR.Security;
+namespace Interview.Security;
 
 // BEFORE: Vulnerable to SQL injection and XSS attacks
 
@@ -29,7 +28,7 @@ public class ProductController_Vulnerable
         var sql = $"SELECT * FROM Products WHERE Name LIKE '%{query}%' AND Category = '{category}'";
         var products = await _context.Products.FromSqlRaw(sql).ToListAsync();
         
-        return Ok(products);
+        return new OkObjectResult(products);
     }
 
     // VULNERABLE: No input validation or sanitization
@@ -47,7 +46,7 @@ public class ProductController_Vulnerable
         _context.Products.Add(product);
         await _context.SaveChangesAsync();
         
-        return Ok(product);
+        return new OkObjectResult(product);
     }
 }
 
@@ -55,7 +54,7 @@ public class ProductController_Vulnerable
 
 [ApiController]
 [Route("api/[controller]")]
-public class ProductController_Secure
+public class ProductController_Secure : ControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly IInputSanitizer _sanitizer;
@@ -93,8 +92,8 @@ public class ProductController_Secure
                 var sanitizedQuery = _sanitizer.SanitizeSearchInput(request.Query);
                 
                 // Use parameterized query - safe from SQL injection
-                query = query.Where(p => EF.Functions.Contains(p.Name, sanitizedQuery) || 
-                                       EF.Functions.Contains(p.Description, sanitizedQuery));
+                query = query.Where(p => p.Name.Contains(sanitizedQuery) ||
+                                       p.Description.Contains(sanitizedQuery));
             }
 
             if (!string.IsNullOrWhiteSpace(request.Category))
@@ -190,6 +189,7 @@ public class ProductController_Secure
 
         // Use parameterized query
         var product = await _context.Products
+            .Include(p => p.Category)
             .Where(p => p.Id == id)  // EF Core automatically parameterizes this
             .Select(p => new ProductResponseDto
             {
@@ -217,7 +217,7 @@ public interface IInputSanitizer
     string SanitizeSearchInput(string input);
     string SanitizeHtml(string html);
     string SanitizeOutput(string output);
-    ValidationResult ValidateInput(CreateProductRequest request);
+    SecurityValidationResult ValidateInput(CreateProductRequest request);
 }
 
 public class InputSanitizer : IInputSanitizer
@@ -246,11 +246,11 @@ public class InputSanitizer : IInputSanitizer
         sanitized = XssPattern.Replace(sanitized, "");
         
         // Encode HTML entities
-        sanitized = System.Web.HttpUtility.HtmlEncode(sanitized);
+        sanitized = HttpUtility.HtmlEncode(sanitized);
         
         // Limit length
         if (sanitized.Length > 500)
-            sanitized = sanitized.Substring(0, 500);
+            sanitized = sanitized[..500];
 
         return sanitized.Trim();
     }
@@ -300,10 +300,10 @@ public class InputSanitizer : IInputSanitizer
             return string.Empty;
 
         // Encode for safe output to prevent XSS
-        return System.Web.HttpUtility.HtmlEncode(output);
+        return HttpUtility.HtmlEncode(output);
     }
 
-    public ValidationResult ValidateInput(CreateProductRequest request)
+    public SecurityValidationResult ValidateInput(CreateProductRequest request)
     {
         var errors = new List<string>();
 
@@ -324,7 +324,7 @@ public class InputSanitizer : IInputSanitizer
             errors.Add("Price is outside acceptable range");
         }
 
-        return new ValidationResult(errors.Count == 0, errors);
+        return new SecurityValidationResult(errors.Count == 0, errors);
     }
 }
 
@@ -404,12 +404,12 @@ public class Category
 }
 
 // Security validation result
-public class ValidationResult
+public class SecurityValidationResult
 {
     public bool IsValid { get; init; }
     public List<string> Errors { get; init; } = new();
 
-    public ValidationResult(bool isValid, List<string> errors)
+    public SecurityValidationResult(bool isValid, List<string> errors)
     {
         IsValid = isValid;
         Errors = errors;
@@ -429,11 +429,51 @@ public class SecurityHeadersMiddleware
     public async Task InvokeAsync(HttpContext context)
     {
         // Add security headers
-        context.Response.Headers.Add("X-Content-Type-Options", "nosniff");
-        context.Response.Headers.Add("X-Frame-Options", "DENY");
-        context.Response.Headers.Add("X-XSS-Protection", "1; mode=block");
-        context.Response.Headers.Add("Referrer-Policy", "strict-origin-when-cross-origin");
+        context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
+        context.Response.Headers.Append("X-Frame-Options", "DENY");
+        context.Response.Headers.Append("X-XSS-Protection", "1; mode=block");
+        context.Response.Headers.Append("Referrer-Policy", "strict-origin-when-cross-origin");
 
         await _next(context);
     }
+}
+
+// Database context with proper indexing configuration
+public class ApplicationDbContext : DbContext
+{
+    public DbSet<Product> Products { get; set; }
+    public DbSet<Category> Categories { get; set; }
+    public DbSet<Review> Reviews { get; set; }
+    
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        // Configure indexes for better query performance
+        modelBuilder.Entity<Product>(entity =>
+        {
+            // Composite index for common search scenarios
+            entity.HasIndex(p => new { p.Name })
+                  .HasDatabaseName("IX_Products_Name");
+            
+            // Index for price range queries
+            entity.HasIndex(p => p.Price)
+                  .HasDatabaseName("IX_Products_Price");
+
+            // Foreign key index
+            entity.HasIndex(p => p.CategoryId)
+                  .HasDatabaseName("IX_Products_CategoryId");
+        });
+
+        base.OnModelCreating(modelBuilder);
+    }
+}
+
+public class Review
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public int Rating { get; set; }
+    public string Comment { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+
+    public Product Product { get; set; } = null!;
 }

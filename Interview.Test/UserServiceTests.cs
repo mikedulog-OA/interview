@@ -1,7 +1,6 @@
-
+using Moq;
 using InterviewPR.Services;
 using Microsoft.Extensions.Logging;
-using Moq;
 
 namespace Interview.Test
 {
@@ -31,4 +30,5 @@ namespace Interview.Test
 
             Assert.Equal("testuser", result);
         }
+    }
 }

@@ -9,7 +9,7 @@ the payer name for payer_id 12345 from 'Old Name' to
 
 If you want to test a bit more thinking: "A payer has rebranded. 
 How would you change all records with payer_name 
-'Acme Corp' to 'Acme Healthcare Inc' in the claims table."
+'Acme Corp' to 'Acme Healthcare Inc' in the payerlist table."
 */
 
 CREATE TABLE [dbo].[LUPayerList](
